@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>MyReversi</title>
+</head>
+<body>
+    <canvas id="gameBoard" width="640" height="740" style="border:1px solid #000000;">
+        Canvas not supported.
+    </canvas>
+    <p id="demo">Click a square to place your piece. Black moves first.</p>
+    <script>
+        var cellSize = 80;
+        var c = document.getElementById("gameBoard");
+        var ctx = c.getContext("2d");
+
+        var Board = new Array(8);
+        for (var i = 0; i < 8; i++) Board[i] = [];
+
+        Board[3][3] = "black";
+        Board[3][4] = "white";
+        Board[4][3] = "white";
+        Board[4][4] = "black";
+
+        var turn = "black";
+        var whiteCount = 2;
+        var blackCount = 2;
+        var gameOver = false;
+
+        function other(color) {
+            return color === "black" ? "white" : "black";
+        }
+
+        function drawPiece(i, j) {
+            var x = (i * cellSize) + (cellSize / 2);
+            var y = (j * cellSize) + (cellSize / 2);
+            ctx.fillStyle = Board[i][j];
+            ctx.beginPath();
+            ctx.arc(x, y, cellSize / 2 - 2, 0, 2 * Math.PI);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        function drawBoard() {
+            ctx.fillStyle = "white";
+            ctx.fillRect(0, 0, c.width, c.height);
+
+            for (var i = 0; i < 8; i++) {
+                for (var j = 0; j < 8; j++) {
+                    ctx.fillStyle = "white";
+                    ctx.beginPath();
+                    ctx.rect(i * cellSize, j * cellSize, cellSize, cellSize);
+                    ctx.stroke();
+
+                    if (Board[i][j] === "black" || Board[i][j] === "white") {
+                        drawPiece(i, j);
+                    }
+                }
+            }
+            drawScore();
+
+            if (gameOver) {
+                ctx.fillStyle = "rgba(0,0,0,0.6)";
+                ctx.fillRect(0, 300, c.width, 80);
+                ctx.fillStyle = "white";
+                ctx.font = "32px Arial";
+                ctx.textAlign = "center";
+                var winner = blackCount > whiteCount ? "Black wins!" :
+                             whiteCount > blackCount ? "White wins!" : "Draw!";
+                ctx.fillText(winner, c.width / 2, 350);
+            } else {
+                ctx.fillStyle = "black";
+                ctx.font = "20px Arial";
+                ctx.textAlign = "left";
+                ctx.fillText(turn.charAt(0).toUpperCase() + turn.slice(1) + "'s turn", 10, 720);
+            }
+        }
+
+        function drawScore() {
+            ctx.fillStyle = "black";
+            ctx.font = "20px Arial";
+            ctx.textAlign = "left";
+            ctx.fillText("Black: " + blackCount, 10, 700);
+            ctx.fillText("White: " + whiteCount, 520, 700);
+        }
+
+        function findLines(x, y, color) {
+            var found = false;
+            for (var i = -1; i < 2; i++) {
+                for (var j = -1; j < 2; j++) {
+                    if (i === 0 && j === 0) continue;
+                    if (findLine(x + i, y + j, i, j, true, color)) {
+                        found = true;
+                    }
+                }
+            }
+            return found;
+        }
+
+        function findLine(x, y, dx, dy, touching, color) {
+            if (x < 0 || y < 0 || x > 7 || y > 7) return false;
+            if (Board[x][y] === undefined) return false;
+
+            if (Board[x][y] === color) {
+                return !touching;
+            }
+
+            touching = false;
+            if (findLine(x + dx, y + dy, dx, dy, false, color)) {
+                Board[x][y] = color;
+                return true;
+            }
+            return false;
+        }
+
+        function placePiece(x, y) {
+            if (gameOver) return;
+            if (x < 0 || y < 0 || x > 7 || y > 7) return;
+            if (Board[x][y] !== undefined) return;
+
+            if (findLines(x, y, turn)) {
+                Board[x][y] = turn;
+                recount();
+                turn = other(turn);
+                if (!hasAnyMove(turn)) {
+                    if (hasAnyMove(other(turn))) {
+                        turn = other(turn);
+                    } else {
+                        gameOver = true;
+                    }
+                }
+                drawBoard();
+            }
+        }
+
+        function recount() {
+            blackCount = 0;
+            whiteCount = 0;
+            for (var i = 0; i < 8; i++) {
+                for (var j = 0; j < 8; j++) {
+                    if (Board[i][j] === "black") blackCount++;
+                    if (Board[i][j] === "white") whiteCount++;
+                }
+            }
+        }
+
+        function hasAnyMove(color) {
+            for (var i = 0; i < 8; i++) {
+                for (var j = 0; j < 8; j++) {
+                    if (Board[i][j] !== undefined) continue;
+                    for (var dx = -1; dx <= 1; dx++) {
+                        for (var dy = -1; dy <= 1; dy++) {
+                            if (dx === 0 && dy === 0) continue;
+                            if (checkDirection(i, j, dx, dy, color)) return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        function checkDirection(x, y, dx, dy, color) {
+            var cx = x + dx, cy = y + dy;
+            var seenOpponent = false;
+            while (cx >= 0 && cy >= 0 && cx < 8 && cy < 8) {
+                if (Board[cx][cy] === undefined) return false;
+                if (Board[cx][cy] === color) return seenOpponent;
+                seenOpponent = true;
+                cx += dx; cy += dy;
+            }
+            return false;
+        }
+
+        c.addEventListener("click", function (event) {
+            var rect = c.getBoundingClientRect();
+            var mx = event.clientX - rect.left;
+            var my = event.clientY - rect.top;
+            var x = Math.floor(mx / cellSize);
+            var y = Math.floor(my / cellSize);
+            placePiece(x, y);
+        });
+
+        document.addEventListener("mousemove", function (event) {
+            document.getElementById("demo").innerHTML =
+                "X: " + event.clientX + " Y: " + event.clientY +
+                " | " + (gameOver ? "Game over" : turn + "'s turn");
+        });
+
+        drawBoard();
+    </script>
+</body>
+</html>
